@@ -9,6 +9,12 @@ const createEventIntoDB = async (
   payload: ICreateEventPayload,
   organizerId: number,
 ) => {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new AppError(400, "All required fields must be provided", [
+      "Request body must be a JSON object",
+    ]);
+  }
+
   const { total_seats, price, date, title, description, category, location } =
     payload;
 
@@ -25,24 +31,30 @@ const createEventIntoDB = async (
     typeof date !== "string" ||
     !date.trim()
   ) {
-    throw new AppError(400, "All required fields must be provided");
+    throw new AppError(400, "All required fields must be provided", [
+      "title, description, category, location and date are required",
+    ]);
   }
 
   // 2. Validate total seats
   if (!Number.isInteger(total_seats) || total_seats <= 0) {
-    throw new AppError(400, "Total seats must be a positive integer");
+    throw new AppError(400, "Total seats must be a positive integer", [
+      "total_seats must be a positive integer",
+    ]);
   }
 
   // 3. Validate price
-  if (!Number.isFinite(price) || price < 0) {
-    throw new AppError(400, "Price must be a valid non-negative number");
+  if (typeof price !== "number" || !Number.isFinite(price) || price < 0) {
+    throw new AppError(400, "Price must be a valid non-negative number", [
+      "price must be 0 or greater",
+    ]);
   }
 
   // 4. Validate date
   const eventDate = new Date(date);
 
   if (Number.isNaN(eventDate.getTime())) {
-    throw new AppError(400, "Invalid event date");
+    throw new AppError(400, "Invalid event date", ["Invalid event date"]);
   }
 
   // 5. Check organizer exists
@@ -52,9 +64,15 @@ const createEventIntoDB = async (
     throw new AppError(403, "Only organizers can create events");
   }
 
-  // 6. Prepare event data
+  // 6. Prepare event data (always take organizer_id from JWT)
   const eventData = {
-    ...payload,
+    title: title.trim(),
+    description: description.trim(),
+    category: category.trim(),
+    date: date.trim(),
+    location: location.trim(),
+    total_seats,
+    price,
     organizer_id: organizerId,
     available_seats: total_seats,
   };
@@ -74,7 +92,7 @@ const getAllEventFromDB = async (search?: string) => {
 
 const getSingleEventFromDB = async (id: number) => {
   if (!Number.isInteger(id) || id <= 0) {
-    throw new AppError(400, "Invalid event ID");
+    throw new AppError(400, "Invalid event ID", ["Invalid event ID"]);
   }
 
   const result = await eventRepository.getSingleEventFromDB(id);
@@ -92,7 +110,13 @@ const updateEventIntoDB = async (
   payload: IUpdateEventPayload,
 ) => {
   if (!Number.isInteger(id) || id <= 0) {
-    throw new AppError(400, "Invalid event ID");
+    throw new AppError(400, "Invalid event ID", ["Invalid event ID"]);
+  }
+
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new AppError(400, "At least one field is required", [
+      "At least one field is required",
+    ]);
   }
 
   const allowedFields = [
@@ -108,57 +132,92 @@ const updateEventIntoDB = async (
   const fields = Object.keys(payload);
 
   if (fields.length === 0) {
-    throw new AppError(400, "At least one field is required");
+    throw new AppError(400, "At least one field is required", [
+      "At least one field is required",
+    ]);
   }
 
   const invalidField = fields.some((field) => !allowedFields.includes(field));
 
   if (invalidField) {
-    throw new AppError(400, "Invalid update field");
+    throw new AppError(400, "Invalid update field", [
+      "Invalid update field provided",
+    ]);
   }
 
-  if (
-    payload.total_seats !== undefined &&
-    (!Number.isInteger(payload.total_seats) || payload.total_seats <= 0)
-  ) {
-    throw new AppError(400, "Total seats must be a positive integer");
+  const updateData: IUpdateEventPayload = {};
+
+  const textFields = ["title", "description", "category", "location"] as const;
+  for (const field of textFields) {
+    const value = payload[field];
+    if (value !== undefined) {
+      if (typeof value !== "string" || !value.trim()) {
+        throw new AppError(400, `${field} cannot be empty`, [
+          `${field} must be a non-empty string`,
+        ]);
+      }
+      updateData[field] = value.trim();
+    }
   }
 
-  if (
-    payload.price !== undefined &&
-    (!Number.isFinite(payload.price) || payload.price < 0)
-  ) {
-    throw new AppError(400, "Price cannot be negative");
+  if (payload.date !== undefined) {
+    if (typeof payload.date !== "string" || !payload.date.trim()) {
+      throw new AppError(400, "Invalid event date", ["Invalid event date"]);
+    }
+    const parsedDate = new Date(payload.date);
+    if (Number.isNaN(parsedDate.getTime())) {
+      throw new AppError(400, "Invalid event date", ["Invalid event date"]);
+    }
+    updateData.date = payload.date.trim();
+  }
+
+  if (payload.total_seats !== undefined) {
+    if (!Number.isInteger(payload.total_seats) || payload.total_seats <= 0) {
+      throw new AppError(400, "Total seats must be a positive integer", [
+        "total_seats must be a positive integer",
+      ]);
+    }
+    updateData.total_seats = payload.total_seats;
+  }
+
+  if (payload.price !== undefined) {
+    if (
+      typeof payload.price !== "number" ||
+      !Number.isFinite(payload.price) ||
+      payload.price < 0
+    ) {
+      throw new AppError(400, "Price cannot be negative", [
+        "price must be 0 or greater",
+      ]);
+    }
+    updateData.price = payload.price;
+  }
+
+  if (Object.keys(updateData).length === 0) {
+    throw new AppError(400, "At least one field is required", [
+      "At least one field is required",
+    ]);
   }
 
   const result = await eventRepository.updateEventIntoDB(
     id,
     organizerId,
-    payload,
+    updateData,
   );
 
   return result;
 };
 
-const deleteEventIntoDB = async (
-  id: number,
-  organizerId: number,
-) => {
-  // Step 1: Validate event ID
+const deleteEventIntoDB = async (id: number, organizerId: number) => {
   if (!Number.isInteger(id) || id <= 0) {
-    throw new AppError(400, "Invalid event ID");
+    throw new AppError(400, "Invalid event ID", ["Invalid event ID"]);
   }
 
-  // Step 2: Validate organizer ID
   if (!Number.isInteger(organizerId) || organizerId <= 0) {
     throw new AppError(401, "Authentication required");
   }
 
-  // Step 3: Call repository
-  const result = await eventRepository.deleteEventIntoDB(
-    id,
-    organizerId,
-  );
+  const result = await eventRepository.deleteEventIntoDB(id, organizerId);
 
   return result;
 };

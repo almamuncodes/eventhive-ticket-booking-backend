@@ -130,27 +130,27 @@ const updateEventIntoDB = async (
       throw new AppError(403, "You cannot update this event");
     }
 
-    // Step 3: Check confirmed bookings
+    // Step 3: Count sold tickets from confirmed bookings
     let availableSeats = event.available_seats;
 
     if (payload.total_seats !== undefined) {
       const bookingResult = await client.query(
-        `SELECT COUNT(*)::int AS confirmed_count
+        `SELECT COALESCE(SUM(tickets_booked), 0)::int AS sold_tickets
          FROM bookings
          WHERE event_id = $1 AND status = 'confirmed'`,
         [id],
       );
 
-      const confirmedBookings = bookingResult.rows[0].confirmed_count;
+      const soldTickets = bookingResult.rows[0].sold_tickets;
 
-      if (payload.total_seats < confirmedBookings) {
+      if (payload.total_seats < soldTickets) {
         throw new AppError(
           400,
-          "Total seats cannot be less than confirmed bookings",
+          "Total seats cannot be less than sold tickets",
         );
       }
 
-      availableSeats = payload.total_seats - confirmedBookings;
+      availableSeats = payload.total_seats - soldTickets;
     }
 
     // Step 4: Prepare update fields
@@ -245,7 +245,6 @@ const deleteEventIntoDB = async (
 
     return null;
   } catch (error) {
-    console.log("DELETE EVENT ERROR:", error);
     await client.query("ROLLBACK");
     throw error;
   } finally {

@@ -1,8 +1,12 @@
-import type { Request, Response } from "express";
+import type { Request, Response, NextFunction } from "express";
 import { eventService } from "./event.service";
 import { AppError } from "../../utils/appError";
 
-const createEvent = async (req: Request, res: Response) => {
+const createEvent = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
   try {
     const organizerId = req.user!.id;
 
@@ -13,15 +17,16 @@ const createEvent = async (req: Request, res: Response) => {
       message: "Event created successfully",
       data: result,
     });
-  } catch (error: any) {
-    res.status(error.statusCode || 500).json({
-      success: false,
-      message: error.statusCode ? error.message : "Internal Server Error",
-    });
+  } catch (error) {
+    next(error);
   }
 };
 
-const getAllEvents = async (req: Request, res: Response) => {
+const getAllEvents = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
   try {
     const search =
       typeof req.query.search === "string" ? req.query.search : undefined;
@@ -33,20 +38,21 @@ const getAllEvents = async (req: Request, res: Response) => {
       message: "Events retrieved successfully",
       data: result.rows,
     });
-  } catch (error: any) {
-    res.status(error.statusCode || 500).json({
-      success: false,
-      message: error.statusCode ? error.message : "Internal Server Error",
-    });
+  } catch (error) {
+    next(error);
   }
 };
 
-const getSingleEvents = async (req: Request, res: Response) => {
+const getSingleEvents = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
   try {
     const id = req.params.id;
 
     if (typeof id !== "string" || !id.trim()) {
-      throw new AppError(400, "Invalid event ID");
+      throw new AppError(400, "Invalid event ID", ["Invalid event ID"]);
     }
 
     const result = await eventService.getSingleEventFromDB(Number(id));
@@ -56,20 +62,21 @@ const getSingleEvents = async (req: Request, res: Response) => {
       message: "Event retrieved successfully",
       data: result,
     });
-  } catch (error: any) {
-    res.status(error.statusCode || 500).json({
-      success: false,
-      message: error.statusCode ? error.message : "Internal Server Error",
-    });
+  } catch (error) {
+    next(error);
   }
 };
 
-const updateEvent = async (req: Request, res: Response) => {
+const updateEvent = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
   try {
     const id = req.params.id;
 
     if (typeof id !== "string" || !id.trim()) {
-      throw new AppError(400, "Invalid event ID");
+      throw new AppError(400, "Invalid event ID", ["Invalid event ID"]);
     }
 
     const organizerId = req.user!.id;
@@ -85,20 +92,21 @@ const updateEvent = async (req: Request, res: Response) => {
       message: "Event updated successfully",
       data: result,
     });
-  } catch (error: any) {
-    res.status(error.statusCode || 500).json({
-      success: false,
-      message: error.statusCode ? error.message : "Internal Server Error",
-    });
+  } catch (error) {
+    next(error);
   }
 };
 
-const deleteEvent = async (req: Request, res: Response) => {
+const deleteEvent = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
   try {
     const id = req.params.id;
 
     if (typeof id !== "string" || !id.trim()) {
-      throw new AppError(400, "Invalid event ID");
+      throw new AppError(400, "Invalid event ID", ["Invalid event ID"]);
     }
 
     const organizerId = req.user!.id;
@@ -113,11 +121,8 @@ const deleteEvent = async (req: Request, res: Response) => {
       message: "Event deleted successfully",
       data: result,
     });
-  } catch (error: any) {
-    res.status(error.statusCode || 500).json({
-      success: false,
-      message: error.statusCode ? error.message : "Internal Server Error",
-    });
+  } catch (error) {
+    next(error);
   }
 };
 
@@ -126,5 +131,5 @@ export const eventController = {
   getAllEvents,
   getSingleEvents,
   updateEvent,
-  deleteEvent
+  deleteEvent,
 };
