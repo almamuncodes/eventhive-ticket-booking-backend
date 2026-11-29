@@ -29,7 +29,9 @@ const signupUserIntoDB = async (payload: ISignupPayload) => {
     typeof payload.password !== "string" ||
     !payload.password
   ) {
-    throw new AppError(400, "Name, email and password are required");
+    throw new AppError(400, "Name, email and password are required", [
+      "Name, email and password are required",
+    ]);
   }
 
   const name = payload.name.trim();
@@ -39,7 +41,7 @@ const signupUserIntoDB = async (payload: ISignupPayload) => {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   if (!emailRegex.test(email)) {
-    throw new AppError(400, "Invalid email format");
+    throw new AppError(400, "Invalid email format", ["Invalid email format"]);
   }
 
   // Set default role
@@ -47,7 +49,9 @@ const signupUserIntoDB = async (payload: ISignupPayload) => {
 
   // Validate role
   if (role !== "attendee" && role !== "organizer") {
-    throw new AppError(400, "Invalid user role");
+    throw new AppError(400, "Invalid user role", [
+      "Role must be attendee or organizer",
+    ]);
   }
 
   // Hash password
@@ -78,7 +82,9 @@ const loginUser = async (payload: ILoginPayload) => {
 
   // Validate payload
   if (!payload || typeof payload !== "object") {
-    throw new AppError(400, "Email and password are required");
+    throw new AppError(400, "Email and password are required", [
+      "Email and password are required",
+    ]);
   }
 
   const { email, password } = payload;
@@ -90,7 +96,9 @@ const loginUser = async (payload: ILoginPayload) => {
     typeof password !== "string" ||
     !password
   ) {
-    throw new AppError(400, "Email and password are required");
+    throw new AppError(400, "Email and password are required", [
+      "Email and password are required",
+    ]);
   }
 
   // Normalize email
@@ -100,7 +108,7 @@ const loginUser = async (payload: ILoginPayload) => {
   const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
   if (!emailRegex.test(normalizedEmail)) {
-    throw new AppError(400, "Invalid email format");
+    throw new AppError(400, "Invalid email format", ["Invalid email format"]);
   }
 
   // Find user by email
