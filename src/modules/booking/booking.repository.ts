@@ -216,10 +216,6 @@ const cancelBookingFromDB = async (bookingId: number, attendeeId: number) => {
 
     return updatedBookingResult.rows[0];
   } catch (error) {
-     console.error("Error message:", error);
-  if (error && typeof error === "object" && "position" in error) {
-    console.error("SQL error position:", error.position);
-  }
     // Rollback all changes if something fails
     await client.query("ROLLBACK");
     throw error;

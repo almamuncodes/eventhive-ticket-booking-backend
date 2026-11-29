@@ -1,8 +1,12 @@
-import type { Request, Response } from "express";
+import type { Request, Response, NextFunction } from "express";
 import { bookingService } from "./booking.service";
 import { AppError } from "../../utils/appError";
 
-const createBooking = async (req: Request, res: Response) => {
+const createBooking = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
   try {
     const attendeeId = req.user!.id;
 
@@ -16,18 +20,16 @@ const createBooking = async (req: Request, res: Response) => {
       message: "Tickets booked successfully",
       data: result,
     });
-  } catch (error: any) {
-     console.log("Booking Error:", error);
-    res.status(error.statusCode || 500).json({
-      success: false,
-      message: error.statusCode
-        ? error.message
-        : "Internal Server Error",
-    });
+  } catch (error) {
+    next(error);
   }
 };
 
-const getMyBookings = async (req: Request, res: Response) => {
+const getMyBookings = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
   try {
     if (!req.user || typeof req.user.id !== "number") {
       throw new AppError(401, "Unauthorized access");
@@ -43,62 +45,44 @@ const getMyBookings = async (req: Request, res: Response) => {
       data: result,
     });
   } catch (error) {
-    if (error instanceof AppError) {
-      res.status(error.statusCode).json({
-        success: false,
-        message: error.message,
-      });
-      return;
-    }
-
-    res.status(500).json({
-      success: false,
-      message: "Internal Server Error",
-    });
+    next(error);
   }
 };
 
-const cancelBooking = async (req: Request, res: Response) => {
+const cancelBooking = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
   try {
-    // Step 1: Get booking ID from URL
-    const bookingId = Number(req.params.id);
+    const id = req.params.id;
 
-    // Step 2: Check authenticated user
+    if (typeof id !== "string" || !id.trim()) {
+      throw new AppError(400, "Invalid booking ID", ["Invalid booking ID"]);
+    }
+
+    const bookingId = Number(id);
+
     if (!req.user || typeof req.user.id !== "number") {
       throw new AppError(401, "Unauthorized access");
     }
 
     const attendeeId = req.user.id;
 
-    // Step 3: Call service
-    const result = await bookingService.cancelBooking(
-      bookingId,
-      attendeeId,
-    );
+    const result = await bookingService.cancelBooking(bookingId, attendeeId);
 
-    // Step 4: Send success response
     res.status(200).json({
       success: true,
       message: "Booking cancelled successfully",
       data: result,
     });
   } catch (error) {
-     console.error("Cancel Booking Error:", error);
-    if (error instanceof AppError) {
-      res.status(error.statusCode).json({
-        success: false,
-        message: error.message,
-      });
-      return;
-    }
-
-    res.status(500).json({
-      success: false,
-      message: "Internal Server Error",
-    });
+    next(error);
   }
 };
 
 export const bookingController = {
-  createBooking, getMyBookings, cancelBooking
+  createBooking,
+  getMyBookings,
+  cancelBooking,
 };
